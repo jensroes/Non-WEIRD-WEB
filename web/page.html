@@ -30,7 +30,10 @@
   <div id="yearBlock"><label for="year">Observation year</label><select id="year"></select></div>
  </div>
  <details id="indicators" open><summary>Indicators <span id="total"></span></summary><div id="checks"></div></details>
- <p id="langNote" hidden>Language listings use Glottolog 5.4. They are independent of the indicator and year filters.</p>
+ <div id="langNote" hidden>
+  <label><input id="includeExtinct" type="checkbox">Include languages marked extinct</label>
+  <p>Glottolog 5.4 assigns a status to a language across all countries. Year filters do not apply.</p>
+ </div>
 </aside>
 <div class="content">
  <nav id="views" aria-label="Data views"></nav>
@@ -47,7 +50,8 @@
 <p>Latest shows the newest available value for each series and place. Choose a year for a like-for-like comparison. A dash means no observation. Some historical series have only one survey year. The most recent available value can be decades old. Trends include every available year in this snapshot. Lines connect observations across gaps. The CSV contains the underlying values, years and sources.</p>
 <div id="definitions"></div>
 <h3>Language coverage</h3>
-<p>Hammarström, Forkel, Haspelmath &amp; Bank (2026). <a href="https://github.com/glottolog/glottolog-cldf">Glottolog 5.4</a>. Language-level catalogue records grouped by listed country codes. Records can cover several places. We combine Jersey and Guernsey under Channel Islands. Listings include historical languages and do not give current speaker counts, proficiency or a complete account of local multilingualism.</p>
+<p>Hammarström, Forkel, Haspelmath &amp; Bank (2026). <a href="https://github.com/glottolog/glottolog-cldf">Glottolog 5.4</a>. Language-level catalogue records grouped by listed country codes. Records can cover several places. We combine Jersey and Guernsey under Channel Islands. By default, the map, lists and CSV omit only records marked “extinct” in Glottolog’s <a href="https://glottolog.org/langdoc/status">Agglomerated Endangerment Status</a> (AES). The “nearly extinct” category and entries without an assessment remain visible. The <a href="https://github.com/glottolog/glottolog-cldf/blob/master/cldf/codes.csv">classification</a> can group dormant and reawakening languages under “extinct”. Check local sources for current use and revitalisation. Counts describe catalogue entries and cannot establish how many speakers live in a country.</p>
+<p>The language CSV includes the AES status for every listing in the selected places under the current setting. The text search only narrows the lists on screen.</p>
 <h3>Data use</h3>
 <p>World Bank and its data providers, <a href="https://data.worldbank.org/summary-terms-of-use">terms of use</a>. Glottolog data under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Simplified <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/">Natural Earth 1:50m</a> boundaries for orientation. Small areas may appear as points. Boundaries imply no endorsement.</p>
 <p><a href="https://doi.org/10.1515/lingvan-2021-0040">Garcia, Roeser &amp; Kidd (2025)</a> discuss the Tagalog web study used in the classroom questions.</p>

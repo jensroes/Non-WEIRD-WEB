@@ -24,6 +24,8 @@ urls.update({
     "country": "https://api.worldbank.org/v2/country?format=json&per_page=500",
     "findex.csv": "https://thedocs.worldbank.org/en/doc/be6615202d1f08a25855c8ac2d615122-0050012025/related/GlobalFindexDatabase2025.csv",
     "map": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson",
+    "values": "https://raw.githubusercontent.com/glottolog/glottolog-cldf/master/cldf/values.csv",
+    "codes": "https://raw.githubusercontent.com/glottolog/glottolog-cldf/master/cldf/codes.csv",
     "languages": "https://raw.githubusercontent.com/glottolog/glottolog-cldf/master/cldf/languages.csv",
     "metadata": "https://raw.githubusercontent.com/glottolog/glottolog-cldf/master/cldf/cldf-metadata.json"
 })
@@ -89,6 +91,21 @@ for row in csv.DictReader((args.cache / "languages").open()):
             if iso in country_ids:
                 languages[country_ids[iso]][row["Glottocode"]] = row["Name"]
 
+# Join the global Agglomerated Endangerment Status by Glottocode. A missing
+# assessment stays unknown. Country and documentation year cannot supply it.
+ids = set().union(*languages.values())
+labels = {r["ID"]: r["Name"] for r in csv.DictReader((args.cache / "codes").open())
+          if r["Parameter_ID"] == "aes"}
+assert labels["aes-extinct"] == "extinct" and labels["aes-nearly_extinct"] == "nearly extinct"
+csv.field_size_limit(5000000)  # The CLDF table also contains long classification trees.
+aes = {}
+for row in csv.DictReader((args.cache / "values").open()):
+    code = row["Language_ID"]
+    if row["Parameter_ID"] == "aes" and code in ids:
+        assert code not in aes
+        aes[code] = labels[row["Code_ID"]]
+assert aes["midd1321"] == "extinct" and aes["taga1270"] == "not endangered"
+
 # Compact equirectangular coordinates. Preserve topology when simplifying
 # small islands and boundaries. Fit to the inhabited latitudes on screen.
 def point(x, y):
@@ -135,7 +152,7 @@ assert 200 <= len(countries) <= 250 and len(languages["PHL"]) > 100
 assert "Tagalog" in languages["PHL"].values()
 assert values["PHL"]["mobile"][2024] > 70 and values["PHL"]["access"][2017] > 70
 assert all(sum(bool(row.get(k)) for row in values.values()) > 20 for k in series)
-out = dict(names=countries, series=values, languages=languages, areas=areas, points=points)
+out = dict(names=countries, series=values, languages=languages, aes=aes, areas=areas, points=points)
 (HERE / "snapshot.json").write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, separators=(",",":")))
 print(len(countries), "economies,", sum(len(v) for d in values.values() for v in d.values()), "observations")
 print({k:sum(bool(row.get(k)) for row in values.values()) for k in values["PHL"]})

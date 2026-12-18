@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const {names, series, languages, areas, points} = JSON.parse($("snapshot").textContent);
+const {names, series, languages, aes, areas, points} = JSON.parse($("snapshot").textContent);
 const escapeHTML = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const theme = getComputedStyle(document.documentElement);
 const paint = name => theme.getPropertyValue("--"+name).trim();
@@ -31,7 +31,7 @@ const keys = Object.keys(catalog);
 const sourceURL = key => catalog[key][4] === F ? findex : ["cell","read","net"].includes(key) ? wb+catalog[key][3] : "https://databank.worldbank.org/";
 const order = Object.keys(names).sort((a,b)=>names[a].localeCompare(names[b],"en"));
 const years = [...new Set(Object.values(series).flatMap(v=>Object.values(v).flatMap(Object.keys)))].sort().reverse();
-const defaults = {places:["PHL","IDN"],metrics:keys.slice(0,5),date:"latest",view:"summary",metric:"net"};
+const defaults = {places:["PHL","IDN"],metrics:keys.slice(0,5),date:"latest",view:"summary",metric:"net",includeExtinct:false};
 let state, question=0, timer;
 function readState(){
  const params=new URLSearchParams(location.hash.slice(1));
@@ -41,6 +41,7 @@ function readState(){
  };
  const metrics=subset("indicators",keys,defaults.metrics);
  state = {
+  includeExtinct:params.get("extinct")==="1",
   places:subset("places",order,defaults.places), metrics,
   date:years.includes(params.get("year"))?params.get("year"):"latest",
   view:Object.hasOwn(views,params.get("view"))?params.get("view"):"summary",
@@ -48,7 +49,7 @@ function readState(){
  };
 }
 function fragment(){
- return "#"+new URLSearchParams({places:state.places.join(","),indicators:state.metrics.join(","),year:state.date,view:state.view,map:state.metric}).toString().replaceAll("%2C",",");
+ return "#"+new URLSearchParams({places:state.places.join(","),indicators:state.metrics.join(","),year:state.date,view:state.view,map:state.metric,...(state.includeExtinct?{extinct:"1"}:{})}).toString().replaceAll("%2C",",");
 }
 function notice(message){
  clearTimeout(timer);$("toast").hidden=false;$("toast").textContent=message;
@@ -176,9 +177,18 @@ function trends(){
   return title+'<svg role="img" aria-label="'+catalog[k][0]+', '+first+' to '+last+'" class="figure" viewBox="0 0 '+w+' 228">'+svg+'</svg><figcaption class="key">'+legends+'</figcaption></figure>';
  }).join("");
 }
-const langList = code=>Object.entries(languages[code]||{});
-const langCount = code=>langList(code).length||undefined;
+const listings = Object.fromEntries(Object.entries(languages).map(([code, names])=>{
+ const all=Object.entries(names);
+ return [code,{all,filtered:all.filter(([id])=>aes[id]!=="extinct")}];
+}));
+const langList = code=>listings[code]?.[state.includeExtinct?"all":"filtered"]||[];
+const langCount = code=>listings[code]?langList(code).length:undefined;
+$("includeExtinct").onchange=e=>{
+ state.includeExtinct=e.target.checked;
+ render();
+};
 function drawMap(lang=false){
+ const query=lang?$("langSearch")?.value||"":"";
  const k=state.metric;
  const values=order.map(c=>lang?langCount(c):observation(c,k)[1]).filter(v=>v!=null);
  const cap=lang?Math.max(...values):catalog[k][1]==="%"?100:Math.max(1,...values);
@@ -208,7 +218,8 @@ function drawMap(lang=false){
  const stats=state.places.map(c=>'<span>'+dot(c)+escapeHTML(descr(c))+'</span>').join("");
  const selector=lang?"":'<label for="mapSelect">Map indicator</label><select id="mapSelect">'+state.metrics.map(id=>'<option value="'+id+'" '+(k===id?"selected":"")+'>'+catalog[id][0]+' · '+catalog[id][2]+'</option>').join("")+'</select>';
  const label=lang?"Language listings by country":"World map";
- const sub=lang?"Language-level entries associated with each place in Glottolog 5.4. A language may appear in several places. These counts include historical records.":(state.date==="latest"?"Each place shows its latest observation. Years may differ.":"Observations for "+state.date+".");
+ const scope=state.includeExtinct?"All Glottolog listings, including those marked extinct.":"Glottolog listings excluding those marked extinct. Endangered and unassessed entries remain visible.";
+ const sub=lang?scope+" A language can appear in several places.":(state.date==="latest"?"Each place shows its latest observation. Years may differ.":"Observations for "+state.date+".");
  const hint="Point to a place for details. Click to add or remove it.";
  $("panel").innerHTML='<h2>'+label+'</h2><p class="note">'+sub+'</p>'+selector+legend+svg+'<p class="mapLabel">'+hint+'</p><div class="key">'+stats+'</div>';
  if(!lang)$("mapSelect").onchange=e=>{state.metric=e.target.value;render();};
@@ -225,9 +236,10 @@ function drawMap(lang=false){
    const term=normal($("langSearch").value);
    $("langLists").innerHTML=state.places.map(c=>{
     const languages=langList(c).filter(([id,n])=>normal(n+" "+id).includes(term)).sort((a,b)=>a[1].localeCompare(b[1]));
-    return '<details class="language" open><summary>'+country(c)+' · '+(langCount(c)?languages.length+" matches":"No listings")+'</summary><ul>'+languages.map(([id,name])=>'<li><a href="'+glottolog+id+'" target="_blank" rel="noopener">'+escapeHTML(name)+'</a></li>').join("")+'</ul></details>';
+    return '<details class="language" open><summary>'+country(c)+' · '+(listings[c]?languages.length+" matches":"No listings")+'</summary><ul>'+languages.map(([id,name])=>'<li><a href="'+glottolog+id+'" target="_blank" rel="noopener">'+escapeHTML(name)+'</a>'+(aes[id]==="extinct"?"<small>Marked extinct</small>":!aes[id]?"<small>Status unassessed</small>":"")+'</li>').join("")+'</ul></details>';
    }).join("");
   };
+  $("langSearch").value=query;
   $("langSearch").oninput=filter;filter();
  }
 }
@@ -235,6 +247,7 @@ function render(update=true){
  const lang=state.view==="languages";
  if(!state.metrics.includes(state.metric))state.metric=state.metrics[0];
  $("yearBlock").hidden=lang||state.view==="trends";
+ $("includeExtinct").checked=state.includeExtinct;
  $("indicators").hidden=lang;$("langNote").hidden=!lang;
  $("year").value=state.date;
  $("total").textContent=state.metrics.length+" / "+keys.length;
@@ -250,8 +263,8 @@ function render(update=true){
 function download(){
  const records=[];
  if(state.view==="languages"){
-  records.push(["country_code","place","glottocode","language","source"]);
-  for(const c of state.places)for(const [id,n] of langList(c))records.push([c,names[c],id,n,"Glottolog 5.4"]);
+  records.push(["country_code","place","glottocode","language","aes_status","source"]);
+  for(const c of state.places)for(const [id,n] of langList(c))records.push([c,names[c],id,n,aes[id]||"unassessed","Glottolog 5.4"]);
  }else{
   records.push(["country_code","place","measure","population_or_unit","indicator","year","value","unit","source"]);
   for(const c of state.places)for(const k of state.view==="map"?[state.metric]:state.metrics){

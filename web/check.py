@@ -18,6 +18,14 @@ assert names["GNQ"] == "Equatorial Guinea" and names["PNG"] == "Papua New Guinea
 assert names["COD"] != names["COG"] and data["areas"]["COD"] != data["areas"]["COG"]
 assert all(c in names for c in data["languages"])
 assert "Tagalog" in data["languages"]["PHL"].values()
+aes = data["aes"]
+ids = set().union(*data["languages"].values())
+assert set(aes) <= ids
+assert len(ids) == 8516 and sum(v == "extinct" for v in aes.values()) == 1225
+assert aes["midd1321"] == "extinct" and aes["taga1270"] == "not endangered"
+assert "nearly extinct" in aes.values() and ids.difference(aes)
+for code, expected in [("PHL", 173), ("IDN", 731), ("NLD", 20)]:
+    assert sum(aes.get(i) != "extinct" for i in data["languages"][code]) == expected
 assert "English" in data["languages"]["GBR"].values()
 assert data["languages"]["GNQ"] != data["languages"]["PNG"]
 assert "WLD" not in series and "HIC" not in series
