@@ -2,7 +2,12 @@
 const $ = id => document.getElementById(id);
 const {names, series, languages, areas, points} = JSON.parse($("snapshot").textContent);
 const escapeHTML = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
-const palette = ["#087470","#b04725","#395baa","#89478c","#936306","#536f25","#aa285b","#116688"];
+const theme = getComputedStyle(document.documentElement);
+const paint = name => theme.getPropertyValue("--"+name).trim();
+const palette = [paint("wine"),paint("gold"),"#395baa","#2c7c66","#a64c96","#73602a","#c2424d","#116688"];
+const mapColours = ["map-low","map-mid","map-high"].map(token =>
+  paint(token).slice(1).match(/../g).map(pair => parseInt(pair,16))
+);
 const views = {summary:"Summary", compare:"Compare", trends:"Trends", map:"Map", languages:"Languages"};
 const wb = "https://data.worldbank.org/indicator/";
 const findex = "https://www.worldbank.org/en/publication/globalfindex/download-data";
@@ -153,7 +158,7 @@ function trends(){
   let svg="";
   for(let i=0;i<=4;i++){
    const v=i/4*limit;
-   svg+='<path stroke="#dbe6e4" d="M65 '+y(v)+'H'+(w-25)+'"/><text x="59" text-anchor="end" y="'+(y(v)+4)+'">'+num(v)+'</text>';
+   svg+='<path stroke="var(--line)" d="M65 '+y(v)+'H'+(w-25)+'"/><text x="59" text-anchor="end" y="'+(y(v)+4)+'">'+num(v)+'</text>';
   }
   const ticks=Math.min(Math.floor((w-95)/65),last-first);
   for(let i=0;i<=ticks;i++){
@@ -178,9 +183,9 @@ function drawMap(lang=false){
  const values=order.map(c=>lang?langCount(c):observation(c,k)[1]).filter(v=>v!=null);
  const cap=lang?Math.max(...values):catalog[k][1]==="%"?100:Math.max(1,...values);
  const shade=v=>{
-  if(v==null)return "#d4dcdf";
+  if(v==null)return paint("no-data");
   const fraction=lang?Math.sqrt(v/cap):v/cap;
-  const rgb=[[219,239,227],[7,113,110],[18,57,86]],i=fraction<.5?0:1;
+  const rgb=mapColours,i=fraction<.5?0:1;
   return "rgb("+rgb[i].map((a,j)=>Math.round(a+(rgb[i+1][j]-a)*(2*fraction-i))).join(",")+")";
  };
  const legend='<div class="legend">0 <span class="ramp"></span>'+num(cap)+(lang?" records · square root scale":" "+catalog[k][1])+' <span>Grey · no data</span></div>';
@@ -199,7 +204,7 @@ function drawMap(lang=false){
   }
   return path?'<path'+attrs+' d="'+path+'"/>':"";
  }).join("");
- const svg='<svg class="world" role="img" aria-label="World map. Use country search for keyboard selection." viewBox="0 0 1080 440" fill-rule="evenodd"><path d="'+areas.other+'" fill="#d4dcdf"/>'+paths+dots+'</svg>';
+ const svg='<svg class="world" role="img" aria-label="World map. Use country search for keyboard selection." viewBox="0 0 1080 440" fill-rule="evenodd"><path d="'+areas.other+'" fill="var(--no-data)"/>'+paths+dots+'</svg>';
  const stats=state.places.map(c=>'<span>'+dot(c)+escapeHTML(descr(c))+'</span>').join("");
  const selector=lang?"":'<label for="mapSelect">Map indicator</label><select id="mapSelect">'+state.metrics.map(id=>'<option value="'+id+'" '+(k===id?"selected":"")+'>'+catalog[id][0]+' · '+catalog[id][2]+'</option>').join("")+'</select>';
  const label=lang?"Language listings by country":"World map";
